@@ -155,6 +155,9 @@ header{position:relative;overflow:hidden}header>*:not(.hd){position:relative}
 .ct[aria-label="Ver resumen de"]{margin-bottom:12px}.ct[aria-label="Ver resumen de"] button{padding:11px 6px;font-size:.95rem}
 header img{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 4px 10px rgba(0,0,0,.25)}
 .foot .main.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.cf{font-size:.85rem;font-weight:700;margin-top:4px}.cf.si{color:#059669}.cf.no{color:var(--danger)}.cf.w{color:var(--muted)}
+#rtoast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:45;max-width:536px;margin:0 auto;background:#059669;color:#fff;padding:12px 14px;border-radius:12px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#rtoast[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -220,20 +223,27 @@ header img{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 4px 10px rgba(0,0,0,.25)}
     <div class="two"><div><label for="s-sd">Duración (min)</label><input id="s-sd" type="number" min="5" step="5" value="30"></div><div><label for="s-sp">Precio</label><input id="s-sp" maxlength="20" placeholder="50.000 Gs"></div></div>
     <button class="btn" id="s-sadd" style="margin-top:8px">Agregar servicio</button>
     <h3>Llamadas en las citas</h3>
-    <label class="chk"><input type="checkbox" id="s-calls"> Mostrar botones de llamada en cada cita</label>
-    <div class="hint">Agrega “Llamada normal” y “Llamar por WhatsApp” a las citas que tengan teléfono. No afecta la pestaña Recordar.</div>
+    <label class="chk"><input type="checkbox" id="s-calls"> Mostrar el botón de llamada normal en cada cita</label>
+    <div class="hint">Agrega el botón “Llamada normal” a las citas que tengan teléfono. Las llamadas por WhatsApp están solo en la pestaña Recordar.</div>
+    <h3>Confirmación de asistencia</h3>
+    <label class="chk"><input type="checkbox" id="s-rsvp"> Incluir en el mensaje un enlace para confirmar</label>
+    <div class="hint">El cliente toca el enlace y responde “Sí, confirmo” o “No puedo”. La app muestra su respuesta en la cita.</div>
+    <label for="s-wapp">Tu WhatsApp (opcional)</label><input id="s-wapp" type="tel" inputmode="tel" placeholder="595981123456">
+    <div class="hint">Con código de país. Si el cliente no puede venir, la página le ofrece escribirte para reprogramar.</div>
     <h3>Mensaje de WhatsApp</h3>
     <textarea id="s-msg" rows="3" maxlength="300"></textarea>
-    <div class="hint">Puedes usar {nombre}, {servicio}, {fecha}, {hora} y {negocio}.</div>
+    <div class="hint">Puedes usar {nombre}, {servicio}, {fecha}, {hora}, {negocio} y {enlace} (el enlace de confirmación).</div>
     <h3>Avisos al celular (con la app cerrada)</h3>
     <div class="hint">Usa la app gratuita <b>ntfy</b> para recibir avisos aunque esta app esté cerrada. Se programan con anticipación para que te dé tiempo de avisar al cliente.</div>
     <label class="chk"><input type="checkbox" id="nt-on"> Activar avisos al celular</label>
     <label for="nt-topic">Tu tema secreto</label><input id="nt-topic" maxlength="64" autocomplete="off" spellcheck="false">
     <div class="hint">Es tu canal privado. No lo compartas y escríbelo igual en la app ntfy.</div>
-    <label>Avisarme</label><div class="days" id="nt-leads"></div>
-    <div class="bk"><button class="btn" id="nt-test">Enviar aviso de prueba</button><a class="btn" id="nt-open" href="#" style="text-align:center">Abrir en la app ntfy</a></div>
+    <label>Avisarme (valor inicial de cada cita nueva)</label><div class="days" id="nt-leads"></div>
+    <div class="bk"><button class="btn" id="nt-test">Enviar aviso de prueba</button><button class="btn" id="nt-sync">Sincronizar ahora</button><a class="btn" id="nt-open" href="#" style="text-align:center">Abrir en la app ntfy</a></div>
     <label for="nt-server">Servidor de avisos</label><input id="nt-server" maxlength="120" autocomplete="off" spellcheck="false">
     <div class="hint" id="nt-msg" role="status"></div>
+    <div class="hint" id="nt-list"></div>
+    <label class="chk"><input type="checkbox" id="nt-fin"> Preguntarme al terminar si la cita se cumplió</label>
     <h3>Copia de seguridad</h3>
     <div class="hint">Guarda tus citas y ajustes en un archivo. Úsalo para pasarlos a otro celular o por si borras la app.</div>
     <div class="bk"><button class="btn" id="b-exp">Descargar copia</button><label class="btn" for="b-imp" style="margin:0">Restaurar copia</label></div>
@@ -262,6 +272,8 @@ header img{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 4px 10px rgba(0,0,0,.25)}
     </div>
     <label for="f-tel">Teléfono (WhatsApp)</label>
     <div class="tel"><button type="button" class="btn ccb" id="f-cc" aria-label="Elegir país">🇵🇾 +595</button><input id="f-tel" type="tel" inputmode="tel" placeholder="981 123 456" autocomplete="off"></div>
+    <label>Avisarme para escribirle al cliente</label><div class="days" id="f-rem"></div>
+    <div class="hint" id="f-rem-h"></div>
     <label for="f-note">Nota</label><textarea id="f-note" rows="2" maxlength="200"></textarea>
     <div class="err" id="err" role="alert"></div>
     <div class="foot"><button class="btn" id="cancel">Cancelar</button><button class="btn main" id="save">Guardar cita</button></div>
@@ -289,13 +301,15 @@ header img{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 4px 10px rgba(0,0,0,.25)}
 
 <div class="sheet" id="yn" style="z-index:60"><div class="panel" role="alertdialog" aria-modal="true" aria-labelledby="yn-t"><h2 id="yn-t"></h2><div class="foot"><button class="btn" id="yn-no">Volver</button><button class="btn main" id="yn-ok">Aceptar</button></div></div></div>
 
+<div id="rtoast" role="status" hidden></div>
+
 <script>
 (function(){
 var KEY='agenda_citas_v1',CK='agenda_cfg_v1',items=[],filter='hoy',editId=null;
 var COLORS=[['Azul marino','#1f3a8a','#7da2ff','#0ea5e9','#e8eefb','#dbeafe','#0a1430','#0b2540'],['Esmeralda','#047857','#34d399','#0891b2','#e6f6ef','#e0f2f7','#06241c','#062a33'],['Grafito y oro','#334155','#94a3b8','#b7791f','#eef0f3','#f6efe1','#11161d','#241d0d'],['Burdeos','#9b1c31','#f08090','#c2410c','#f9e9ec','#fdeee3','#2a0b12','#2b1508'],['Índigo','#4338ca','#a5b4fc','#0f766e','#ecebfb','#e1f3f1','#14123a','#0a2523'],['Petróleo','#0f5e6b','#5cc8d6','#d97706','#e2f1f3','#fdf0dd','#07252b','#2a1c07']];
 var FONTS=[['Moderna','Sora,system-ui,sans-serif','Inter,system-ui,sans-serif'],['Elegante','"Playfair Display",Georgia,serif','Lato,system-ui,sans-serif'],['Corporativa','Montserrat,system-ui,sans-serif','"Open Sans",system-ui,sans-serif'],['Redondeada','Poppins,system-ui,sans-serif','Nunito,system-ui,sans-serif']];
 var LOGO='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f3a8a"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><rect x="116" y="140" width="280" height="262" rx="44" fill="#fff"/><path d="M116 222v-38a44 44 0 0 1 44-44h192a44 44 0 0 1 44 44v38z" fill="#12297a"/><rect x="176" y="104" width="28" height="72" rx="14" fill="#fff"/><rect x="308" y="104" width="28" height="72" rx="14" fill="#fff"/><path d="M178 322l58 54 104-106" fill="none" stroke="#0ea5e9" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/></svg>');
-var DEF={calls:true,biz:'Agenda de citas',logo:'',term:'Cliente',color:0,font:0,chart:'area',theme:'auto',open:'08:00',close:'18:00',days:[1,2,3,4,5,6],services:[],
+var DEF={rsvp:true,wapp:'',calls:true,biz:'Agenda de citas',logo:'',term:'Cliente',color:0,font:0,chart:'area',theme:'auto',open:'08:00',close:'18:00',days:[1,2,3,4,5,6],services:[],
  msg:'Hola {nombre}, te recordamos tu cita de {servicio} el {fecha} a las {hora}. ¡Te esperamos! — {negocio}'};
 var cfg=Object.assign({},DEF),DN=['D','L','M','X','J','V','S'];
 function $(id){return document.getElementById(id)}
@@ -337,15 +351,15 @@ function renderList(){
       var tag=i.date===today?'Hoy':(i.date===iso(n)?'Mañana':'');
       h.innerHTML=tag?esc(tag)+'<small>'+esc(longD(i.date))+'</small>':esc(longD(i.date));el.appendChild(h)}
     var tel=(i.tel||'').replace(/\D/g,'');
-    var msg=encodeURIComponent(cfg.msg.replace(/\{nombre\}/g,i.name).replace(/\{servicio\}/g,i.svc||'servicio').replace(/\{fecha\}/g,longD(i.date)).replace(/\{hora\}/g,i.time).replace(/\{negocio\}/g,cfg.biz));
+    var msg=encodeURIComponent(remText(i));
     var meta=[i.svc,i.dur?i.dur+' min':'',i.price||''].filter(Boolean).join(' · ');
     var r=document.createElement('div');r.className='row c'+(ix%3);
-    r.innerHTML='<div class="time">'+esc(i.time)+'</div><div class="card'+(i.status==='hecha'?' done':'')+'"><div class="name">'+esc(i.name)+'</div><div class="svc">'+esc(meta)+'</div>'
+    r.innerHTML='<div class="time">'+esc(i.time)+'</div><div class="card'+(i.status==='hecha'?' done':'')+'"><div class="name">'+esc(i.name)+'</div><div class="svc">'+esc(meta)+'</div>'+(Array.isArray(i.rem)&&i.rem.length&&i.status==='pendiente'?'<div class="svc">🔔 Aviso: '+i.rem.map(function(L){return L>=1440?'1 día antes':(L/60)+' h antes'}).join(', ')+'</div>':'')+confTag(i)
      +(i.note?'<div class="note">'+esc(i.note)+'</div>':'')
      +(clash(i)?'<div class="warn">Se cruza con otra cita.</div>':'')
      +(outside(i)?'<div class="warn">Fuera del horario de atención.</div>':'')
-     +'<div class="acts">'+(i.status==='hecha'?'<button class="btn" data-a="undo" data-id="'+i.id+'">Reabrir</button>':'<button class="btn" data-a="done" data-id="'+i.id+'">Marcar hecha</button>')
-     +(tel?'<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/'+tel+'?text='+msg+'">Recordar por WhatsApp</a>':'')+(tel&&cfg.calls?'<a class="btn wa" href="tel:+'+tel+'">📞 Llamada normal</a><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/'+tel+'">💬 Llamar por WhatsApp</a>':'')
+     +'<div class="acts">'+(i.status==='hecha'?'<button class="btn" data-a="undo" data-id="'+i.id+'">Reabrir</button>':'<button class="btn" data-a="done" data-id="'+i.id+'">Marcar hecha</button>')+(i.status==='pendiente'?'<button class="btn" data-a="cy" data-id="'+i.id+'">✅ Confirmó</button><button class="btn" data-a="cn" data-id="'+i.id+'">❌ No viene</button>':'')
+     +(tel?'<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/'+tel+'?text='+msg+'">Pedir confirmación por WhatsApp</a>':'')+(tel&&cfg.calls?'<a class="btn wa" href="tel:+'+tel+'">📞 Llamada normal</a>':'')
      +'<button class="btn" data-a="edit" data-id="'+i.id+'">Editar</button><button class="btn del" data-a="del" data-id="'+i.id+'">Cancelar cita</button><button class="btn del" data-a="rm" data-id="'+i.id+'">Eliminar</button></div></div>';
     el.appendChild(r)})}
 var cur='citas',selDay=iso(new Date()),calD=new Date();calD.setDate(1);
@@ -531,45 +545,59 @@ $('r-notif').textContent=('Notification' in window&&Notification.permission==='g
 $('r-notif').onclick=function(){if(!('Notification' in window)){alert('Este navegador no permite avisos del sistema. Igual verás el aviso dentro de la app.');return}
   Notification.requestPermission().then(function(p){$('r-notif').textContent=p==='granted'?'Avisos activados':'Avisos bloqueados'})};
 setInterval(checkRec,20000);document.addEventListener('visibilitychange',function(){if(!document.hidden)checkRec()});
-var NTK='agenda_nt_v1',ntT=null,ntBusy=false,LEADS=[[1440,'1 día antes'],[180,'3 horas antes'],[120,'2 horas antes'],[60,'1 hora antes'],[0,'A la hora']];
-function ntN(){cfg.nt=Object.assign({on:false,topic:'',server:'https://ntfy.sh',leads:[1440,120]},cfg.nt||{});return cfg.nt}
+var NTK='agenda_nt_v1',ntErr='',ntT=null,ntBusy=false,LEADS=[[1440,'1 día antes'],[180,'3 horas antes'],[120,'2 horas antes'],[60,'1 hora antes'],[0,'A la hora']];
+function ntN(){cfg.nt=Object.assign({on:false,topic:'',server:'https://ntfy.sh',leads:[1440,120],fin:true},cfg.nt||{});return cfg.nt}
 function ntSoon(ms){clearTimeout(ntT);ntT=setTimeout(ntSync,ms||1500)}
 function ntGen(){var a=new Uint8Array(9);crypto.getRandomValues(a);return 'agenda-'+Array.prototype.map.call(a,function(b){return ('0'+b.toString(36)).slice(-2)}).join('')}
 function ntBase(sv){return (sv||'https://ntfy.sh').replace(/\/+$/,'')}
 function ntLab(L){if(L===0)return 'Ahora';if(L>=1440)return L===1440?'Mañana':'En '+(L/1440)+' días';if(L>=60)return 'En '+(L/60)+(L===60?' hora':' horas');return 'En '+L+' min'}
-function remText(i){return cfg.msg.replace(/\{nombre\}/g,i.name).replace(/\{servicio\}/g,i.svc||'servicio').replace(/\{fecha\}/g,longD(i.date)).replace(/\{hora\}/g,i.time).replace(/\{negocio\}/g,cfg.biz)}
+function confLink(i){try{var N=ntN(),u=new URL('confirmar.html',location.href.split('#')[0].split('?')[0]),q=u.searchParams;
+  q.set('t',i.tok||'');q.set('n',i.name);q.set('d',i.date);q.set('h',i.time);q.set('b',cfg.biz);if(ntBase(N.server)!=='https://ntfy.sh')q.set('s',ntBase(N.server));
+  var w=(cfg.wapp||'').replace(/\D/g,'');if(w)q.set('w',w);return u.href}catch(e){return ''}}
+function remText(i){var m=cfg.msg,on=cfg.rsvp!==false&&i.tok;if(on&&m.indexOf('{enlace}')<0)m+='\n\nConfirma si puedes venir: {enlace}';
+  return m.replace(/\{nombre\}/g,i.name).replace(/\{servicio\}/g,i.svc||'servicio').replace(/\{fecha\}/g,longD(i.date)).replace(/\{hora\}/g,i.time).replace(/\{negocio\}/g,cfg.biz).replace(/\{enlace\}/g,on?confLink(i):'')}
 function ntEvents(){var ev=[];
-  items.forEach(function(i){if(i.status==='pendiente')ev.push({id:'c'+i.id,call:false,name:i.name,svc:i.svc,date:i.date,time:i.time,tel:telOf(i),r:i})});
+  items.forEach(function(i){if(i.status==='pendiente'&&i.conf!=='si'&&i.conf!=='no')ev.push({leads:Array.isArray(i.rem)?i.rem:null,id:'c'+i.id,call:false,name:i.name,svc:i.svc,date:i.date,time:i.time,tel:telOf(i),r:i})});
   recs.forEach(function(r){if(!r.done)ev.push({id:'r'+r.id,call:true,title:r.title,name:r.name,date:r.date,time:r.time,tel:telOf(r),r:r})});
   return ev}
 function ntPayload(e,L,send,seq){var N=ntN(),tel=e.tel,wa=tel?'https://wa.me/'+tel+(e.call?'':'?text='+encodeURIComponent(remText(e.r))):'',txt;
   if(e.call)txt=ntLab(L)+' ('+e.time+'): '+e.title+(e.name?' — '+e.name:'');
-  else txt=ntLab(L)+' ('+e.time+'): '+e.name+(e.svc?' · '+e.svc:'')+(L>=180&&tel?'. Toca para avisarle por WhatsApp.':'');
+  else txt=ntLab(L)+' ('+e.time+'): '+e.name+(e.svc?' · '+e.svc:'')+(tel?'. Toca para escribirle y pedir que confirme.':'');
   var p={topic:N.topic,title:cfg.biz,message:txt,tags:[e.call?'telephone_receiver':'calendar'],priority:L===0?4:3,delay:String(Math.floor(send/1000)),sequence_id:seq};
   if(wa)p.click=wa;var ac=[];if(wa)ac.push({action:'view',label:'WhatsApp',url:wa,clear:true});if(tel)ac.push({action:'view',label:'Llamar',url:'tel:+'+tel,clear:true});if(ac.length)p.actions=ac;return p}
-function ntPub(p,sv){return fetch(ntBase(sv)+'/',{method:'POST',body:JSON.stringify(p)}).then(function(r){if(!r.ok)throw new Error('http')})}
+function ntPub(p,sv){return fetch(ntBase(sv)+'/',{method:'POST',body:JSON.stringify(p)}).then(function(r){if(!r.ok){var e=new Error('http');e.code=r.status;throw e}})}
+function appUrl(){return location.href.split('#')[0].split('?')[0]}
 function ntDel(o,seq){return fetch(ntBase(o.server)+'/'+encodeURIComponent(o.topic)+'/'+encodeURIComponent(seq),{method:'DELETE'}).then(function(r){if(!r.ok&&r.status!==404)throw new Error('http')})}
+function ntList(st){var el=$('nt-list');if(!el)return;var n=Date.now(),a=Object.keys(st).filter(function(k){return st[k].send>n}).sort(function(x,y){return st[x].send-st[y].send}).slice(0,6);
+  el.innerHTML=a.length?'<b>Próximos avisos:</b><br>'+a.map(function(k){var d=new Date(st[k].send);return esc(('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+' — '+(st[k].m||''))}).join('<br>'):''}
 function ntStatus(t){var el=$('nt-msg');if(el)el.textContent=t}
 function ntSync(){
   if(ntBusy){ntSoon(3000);return}
   var N=ntN(),st=rd(NTK,{}),now=Date.now(),want={},ops=[];
   if(!N.on&&!Object.keys(st).length)return;
   if(N.on&&N.topic){ntEvents().forEach(function(e){var start=new Date(e.date+'T'+e.time).getTime();if(isNaN(start))return;
-    (N.leads||[]).forEach(function(L){var send=start-L*60000,dl=send-now;if(dl<30000||dl>259200000-120000)return;
+    (e.leads||N.leads||[]).forEach(function(L){var send=start-L*60000,dl=send-now;if(dl<30000||dl>259200000-120000)return;
       var seq=(e.id+'-'+L).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,64),p=ntPayload(e,L,send,seq);
       want[seq]={send:send,topic:N.topic,server:N.server,sig:send+'|'+p.message+'|'+(p.click||'')+'|'+N.topic+'|'+N.server,p:p}})})}
+  if(N.on&&N.topic&&N.fin!==false)items.forEach(function(i){if(i.status!=='pendiente'||i.conf==='no')return;var start=new Date(i.date+'T'+i.time).getTime();if(isNaN(start))return;
+    var send=start+(i.dur||30)*60000,dl=send-now;if(dl<30000||dl>259200000-120000)return;
+    var u=appUrl()+'#done='+encodeURIComponent(i.id),seq=('c'+i.id+'-fin').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,64),
+    p={topic:N.topic,title:cfg.biz,message:'¿Se cumplió la cita con '+i.name+' ('+i.time+')? Toca para marcarla como cumplida.',tags:['white_check_mark'],priority:3,delay:String(Math.floor(send/1000)),sequence_id:seq,click:u,actions:[{action:'view',label:'Cita cumplida',url:u,clear:true}]};
+    want[seq]={send:send,topic:N.topic,server:N.server,sig:send+'|'+p.message+'|'+u+'|'+N.topic+'|'+N.server,p:p}});
   Object.keys(want).forEach(function(k){var w=want[k],o=st[k];
     if(o&&(o.topic!==w.topic||o.server!==w.server)&&o.send>now)ops.push(function(){return ntDel(o,k)});
-    if(!o||o.sig!==w.sig)ops.push(function(){return ntPub(w.p,w.server).then(function(){st[k]={send:w.send,topic:w.topic,server:w.server,sig:w.sig}})})});
+    if(!o||o.sig!==w.sig)ops.push(function(){return ntPub(w.p,w.server).then(function(){st[k]={send:w.send,topic:w.topic,server:w.server,sig:w.sig,m:w.p.message}})})});
   Object.keys(st).forEach(function(k){if(!want[k]){var o=st[k];if(o.send>now)ops.push(function(){return ntDel(o,k).then(function(){delete st[k]})});else delete st[k]}});
   var fail=0,chain=Promise.resolve();ntBusy=true;
-  ops.forEach(function(op){chain=chain.then(op).then(null,function(){fail++})});
+  ops.forEach(function(op){chain=chain.then(op).then(null,function(e){fail++;ntErr=e&&e.code?'error '+e.code:'sin conexión'})});
   chain.then(function(){ntBusy=false;wr(NTK,st);var n=Object.keys(st).filter(function(k){return st[k].send>Date.now()}).length,d=new Date();
-    ntStatus(fail?'No se pudo conectar con el servidor de avisos. Se reintentará solo.':(N.on?'Avisos programados: '+n+' · actualizado '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2):''))})}
-function ntUI(){var N=ntN();$('nt-on').checked=!!N.on;$('nt-topic').value=N.topic;$('nt-server').value=N.server;
+    ntList(st);ntStatus(fail?'No se pudieron programar '+fail+' aviso(s) ('+ntErr+'). Se reintentará solo.':(N.on?'Avisos programados: '+n+' · actualizado '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2):''))})}
+function ntUI(){var N=ntN();$('nt-fin').checked=N.fin!==false;ntList(rd(NTK,{}));$('nt-on').checked=!!N.on;$('nt-topic').value=N.topic;$('nt-server').value=N.server;
   $('nt-open').href='ntfy://'+ntBase(N.server).replace(/^https?:\/\//,'')+'/'+N.topic;
   $('nt-leads').innerHTML='';LEADS.forEach(function(l){var lb=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=N.leads.indexOf(l[0])>=0;
     c.onchange=function(){N.leads=N.leads.filter(function(x){return x!==l[0]});if(c.checked)N.leads.push(l[0]);saveCfg()};lb.appendChild(c);lb.appendChild(document.createTextNode(' '+l[1]));$('nt-leads').appendChild(lb)})}
+$('nt-sync').onclick=function(){ntStatus('Sincronizando…');ntSoon(100)};
+$('nt-fin').onchange=function(){ntN().fin=this.checked;saveCfg()};
 $('nt-on').onchange=function(){var N=ntN();N.on=this.checked;if(N.on&&!N.topic)N.topic=ntGen();saveCfg();ntUI();if(N.on)ntStatus('Activado. Ahora suscríbete a tu tema en la app ntfy.')};
 $('nt-topic').onchange=function(){var N=ntN(),v=this.value.replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);N.topic=v||ntGen();saveCfg();ntUI()};
 $('nt-server').onchange=function(){var N=ntN(),v=this.value.trim();N.server=/^https?:\/\//.test(v)?v:'https://ntfy.sh';saveCfg();ntUI()};
@@ -578,23 +606,45 @@ $('nt-test').onclick=function(){var N=ntN();if(!N.topic){N.topic=ntGen();N.on=tr
 function askYN(msg,label,cb,danger){$('yn-t').textContent=msg;var ok=$('yn-ok');ok.textContent=label||'Aceptar';ok.className='btn main'+(danger?' danger':'');
   $('yn').classList.add('open');ok.onclick=function(){$('yn').classList.remove('open');cb()};$('yn-no').onclick=function(){$('yn').classList.remove('open')}}
 $('yn').onclick=function(e){if(e.target===$('yn'))$('yn').classList.remove('open')};
+var RPK='agenda_rsvp_v1';
+function genTok(){var a=new Uint8Array(8);try{crypto.getRandomValues(a)}catch(e){for(var k=0;k<8;k++)a[k]=Math.floor(Math.random()*256)}return 'r'+Array.prototype.map.call(a,function(b){return ('0'+b.toString(36)).slice(-2)}).join('')}
+function confTag(i){if(i.status!=='pendiente')return '';if(i.conf==='si')return '<div class="cf si">✅ Confirmó su asistencia</div>';if(i.conf==='no')return '<div class="cf no">❌ Avisó que no puede venir</div>';
+  return i.date>=iso(new Date())?'<div class="cf w">⏳ Sin confirmar</div>':''}
+function hashActs(){var m=/^#done=(.+)$/.exec(location.hash||'');if(!m)return;var id=decodeURIComponent(m[1]),it=items.filter(function(x){return String(x.id)===id})[0];
+  try{history.replaceState(null,'',location.href.split('#')[0])}catch(e){}
+  if(!it){rtoast('No encontré esa cita en este dispositivo.');return}
+  if(it.status==='hecha'){rtoast('Esa cita ya estaba marcada como cumplida.');return}
+  it.status='hecha';wr(KEY,items);render();rtoast('Cita con '+it.name+' marcada como cumplida ✅')}
+function rtoast(m){var t=$('rtoast');t.textContent=m;t.hidden=false;try{if(navigator.vibrate)navigator.vibrate([150,80,150])}catch(e){}setTimeout(function(){t.hidden=true},9000)}
+function rsvpPoll(){if(cfg.rsvp===false)return;var N=ntN(),min=addD(-1),list=items.filter(function(i){return i.tok&&i.status==='pendiente'&&i.date>=min}).slice(0,40);if(!list.length)return;
+  fetch(ntBase(N.server)+'/'+list.map(function(i){return i.tok}).join(',')+'/json?poll=1&since=all').then(function(r){if(!r.ok)throw new Error('http');return r.text()}).then(function(t){
+    var seen=rd(RPK,{}),ch=0;
+    t.split('\n').forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l)}catch(e){return}
+      if(m.event!=='message'||!m.tags||seen[m.id])return;var r=m.tags.indexOf('rsvp-si')>=0?'si':(m.tags.indexOf('rsvp-no')>=0?'no':'');if(!r)return;seen[m.id]=1;
+      var it=list.filter(function(i){return i.tok===m.topic})[0];if(!it||m.time*1000<=(it.confAt||0))return;
+      it.conf=r;it.confAt=m.time*1000;ch++;rtoast(it.name+(r==='si'?' confirmó su cita ✅':' no podrá asistir ❌'))});
+    wr(RPK,seen);if(ch){wr(KEY,items);render()}}).catch(function(){})}
+function remUI(it){var N=ntN(),cur=it&&Array.isArray(it.rem)?it.rem:(N.leads||[]),h='';
+  [[1440,'1 día antes'],[180,'3 horas antes'],[120,'2 horas antes'],[60,'1 hora antes']].forEach(function(l){h+='<label><input type="checkbox" value="'+l[0]+'"'+(cur.indexOf(l[0])>=0?' checked':'')+'> '+l[1]+'</label>'});
+  $('f-rem').innerHTML=h;$('f-rem-h').textContent=N.on?'Te llega un aviso al celular a esa hora. Tocas y se abre WhatsApp con el mensaje y el enlace para que confirme.':'Activa «Avisos al celular» en Ajustes para recibir estos avisos.'}
+function remGet(){return Array.prototype.map.call($('f-rem').querySelectorAll('input:checked'),function(c){return +c.value}).sort(function(a,b){return b-a})}
 function svcOf(v){return cfg.services.filter(function(s){return s.n.toLowerCase()===v.trim().toLowerCase()})[0]}
 function hint(){var s=svcOf($('f-svc').value);$('svc-hint').textContent=s?s.d+' min'+(s.p?' · '+s.p:''):''}
 function openSheet(it){
   editId=it?it.id:null;$('ttl').textContent=it?'Editar cita':'Nueva cita';
   $('f-name').value=it?it.name:'';$('f-svc').value=it?it.svc:'';$('f-date').value=it?it.date:iso(new Date());
-  $('f-time').value=it?it.time:'';setTel(it?it.tel:'');$('f-note').value=it?it.note:'';$('err').textContent='';hint();
+  $('f-time').value=it?it.time:'';setTel(it?it.tel:'');$('f-note').value=it?it.note:'';$('err').textContent='';hint();remUI(it);
   $('sheet').classList.add('open');setTimeout(function(){$('f-name').focus()},50)}
 function save(){
   var n=$('f-name').value.trim(),d=$('f-date').value,t=$('f-time').value;
   if(!n){$('err').textContent='Escribe el nombre del '+cfg.term.toLowerCase()+'.';return}
   if(!d||!t){$('err').textContent='Elige la fecha y la hora.';return}
-  var sv=svcOf($('f-svc').value),data={name:n,svc:$('f-svc').value.trim(),date:d,time:t,tel:getTel(),note:$('f-note').value.trim(),dur:sv?+sv.d:30,price:sv?sv.p:''};
-  if(editId){items=items.map(function(i){return i.id===editId?Object.assign({},i,data):i})}
-  else{data.id=String(Date.now());data.status='pendiente';items.push(data)}
+  var sv=svcOf($('f-svc').value),data={name:n,svc:$('f-svc').value.trim(),date:d,time:t,tel:getTel(),note:$('f-note').value.trim(),dur:sv?+sv.d:30,price:sv?sv.p:'',rem:remGet()};
+  if(editId){items=items.map(function(i){return i.id===editId?Object.assign({},i,data,(i.date!==data.date||i.time!==data.time)?{conf:'',confAt:0}:{}):i})}
+  else{data.id=String(Date.now());data.status='pendiente';data.tok=genTok();items.push(data)}
   wr(KEY,items);$('sheet').classList.remove('open');render()}
 function drawCfg(){
-  $('s-biz').value=cfg.biz;$('s-font').value=cfg.font;ntUI();$('s-calls').checked=!!cfg.calls;$('s-term').value=cfg.term;$('s-theme').value=cfg.theme;$('s-open').value=cfg.open;$('s-close').value=cfg.close;$('s-msg').value=cfg.msg;
+  $('s-biz').value=cfg.biz;$('s-font').value=cfg.font;ntUI();$('s-calls').checked=!!cfg.calls;$('s-rsvp').checked=cfg.rsvp!==false;$('s-wapp').value=cfg.wapp||'';$('s-term').value=cfg.term;$('s-theme').value=cfg.theme;$('s-open').value=cfg.open;$('s-close').value=cfg.close;$('s-msg').value=cfg.msg;
   $('s-colors').innerHTML='';COLORS.forEach(function(c,k){var b=document.createElement('button');b.style.background=c[1];b.setAttribute('aria-label',c[0]);b.setAttribute('aria-pressed',k===cfg.color?'true':'false');
     b.onclick=function(){cfg.color=k;saveCfg();drawCfg()};$('s-colors').appendChild(b)});
   $('s-days').innerHTML='';[1,2,3,4,5,6,0].forEach(function(d){var l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=cfg.days.indexOf(d)>=0;
@@ -605,6 +655,8 @@ function drawCfg(){
 $('s-biz').oninput=function(){cfg.biz=this.value||'Agenda de citas';saveCfg()};
 $('s-term').onchange=function(){cfg.term=this.value;saveCfg()};
 $('s-calls').onchange=function(){cfg.calls=this.checked;saveCfg()};
+$('s-rsvp').onchange=function(){cfg.rsvp=this.checked;saveCfg()};
+$('s-wapp').onchange=function(){cfg.wapp=this.value.replace(/\D/g,'');saveCfg()};
 $('s-font').onchange=function(){cfg.font=+this.value;saveCfg()};
 $('s-theme').onchange=function(){cfg.theme=this.value;saveCfg()};
 $('s-open').onchange=function(){if(this.value){cfg.open=this.value;saveCfg()}};
@@ -630,12 +682,14 @@ $('list').onclick=function(e){var b=e.target.closest('button[data-a]');if(!b)ret
   if(a==='edit'){openSheet(it);return}
   if(a==='del'){askYN('¿Cancelar la cita de '+it.name+'? Quedará marcada como cancelada.','Cancelar cita',function(){it.status='cancelada';wr(KEY,items);render()});return}
   if(a==='rm'){askYN('¿Eliminar la cita de '+it.name+' para siempre? No se puede deshacer.','Eliminar',function(){items=items.filter(function(x){return x!==it});wr(KEY,items);render()},true);return}
+  if(a==='cy'||a==='cn'){it.conf=a==='cy'?'si':'no';it.confAt=Date.now();wr(KEY,items);render();return}
   if(a==='done')it.status='hecha';if(a==='undo')it.status='pendiente';
   wr(KEY,items);render()};
 items=rd(KEY,[]);recs=rd(RK,[]);cfg=Object.assign({},DEF,rd(CK,{}));
+var chg=false;items.forEach(function(i){if(!i.tok){i.tok=genTok();chg=true}});if(chg)wr(KEY,items);
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){applyLook()})}catch(e){}
 applyLook();render();checkRec();
-ntSoon(2500);setInterval(ntSync,1800000);document.addEventListener('visibilitychange',function(){if(!document.hidden)ntSoon(1500)});
+hashActs();window.addEventListener('hashchange',hashActs);ntSoon(2500);setInterval(ntSync,1800000);setTimeout(rsvpPoll,3500);setInterval(rsvpPoll,300000);document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(rsvpPoll,800)});document.addEventListener('visibilitychange',function(){if(!document.hidden)ntSoon(1500)});
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 })();
 </script>

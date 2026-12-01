@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Confirmar asistencia</title>
+<style>
+:root{--bg:#e8eefb;--card:#fff;--text:#13232b;--muted:#5d7079;--accent:#1f3a8a;--ok:#047857;--no:#b42318;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1430;--card:#12203f;--text:#e6eff2;--muted:#9fb1c3;--accent:#7da2ff;--ok:#34d399;--no:#ff7468}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,var(--bg),#dbeafe 140%);color:var(--text);font:400 17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){body{background:linear-gradient(160deg,#0a1430,#0b2540)}}
+main{width:100%;max-width:440px;background:var(--card);border-radius:20px;padding:26px 22px;box-shadow:0 10px 30px rgba(0,0,0,.18);text-align:center}
+h1{font-size:1.35rem;margin:0 0 4px;color:var(--accent);overflow-wrap:anywhere}
+p{margin:8px 0}.when{font-weight:800;font-size:1.15rem;margin:14px 0 4px;text-transform:capitalize}
+.muted{color:var(--muted);font-size:.95rem}
+button,a.b{display:block;width:100%;margin-top:12px;padding:16px;border-radius:14px;border:2px solid transparent;font:800 1.05rem system-ui,sans-serif;cursor:pointer;text-decoration:none;text-align:center}
+.yes{background:var(--ok);color:#fff}.nop{background:transparent;color:var(--no);border-color:var(--no)}
+.wa{background:#16a34a;color:#fff}.lnk{background:transparent;color:var(--muted);font-weight:600;font-size:.95rem;padding:10px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.err{color:var(--no);font-weight:700}
+</style>
+</head>
+<body>
+<main id="m" aria-live="polite"></main>
+<script>
+(function(){
+var q=new URLSearchParams(location.search),m=document.getElementById('m');
+var t=q.get('t')||'',n=q.get('n')||'',d=q.get('d')||'',h=q.get('h')||'',b=q.get('b')||'Tu cita',
+    s=(q.get('s')||'https://ntfy.sh').replace(/\/+$/,''),w=(q.get('w')||'').replace(/\D/g,'');
+function el(tag,txt,cls){var e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e}
+function clear(){while(m.firstChild)m.removeChild(m.firstChild)}
+var ok=/^[A-Za-z0-9_-]{8,64}$/.test(t)&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&/^\d{2}:\d{2}$/.test(h)&&/^https?:\/\//.test(s);
+var fecha=ok?new Date(d+'T00:00').toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'}):'';
+function ask(){clear();
+  if(!ok){m.appendChild(el('h1','Enlace no válido'));m.appendChild(el('p','Pide a tu proveedor que te envíe el enlace otra vez.','muted'));return}
+  m.appendChild(el('h1',b));
+  m.appendChild(el('p','Hola'+(n?' '+n:'')+', tienes una cita:'));
+  m.appendChild(el('div',fecha,'when'));
+  m.appendChild(el('div','a las '+h,'when'));
+  m.appendChild(el('p','¿Puedes asistir?','muted'));
+  var y=el('button','Sí, confirmo','yes'),x=el('button','No puedo asistir','nop');
+  y.onclick=function(){send('si',y,x)};x.onclick=function(){send('no',y,x)};
+  m.appendChild(y);m.appendChild(x)}
+function send(r,y,x){y.disabled=x.disabled=true;
+  var msg=(n||'El cliente')+(r==='si'?' confirmó su cita':' no podrá asistir')+' ('+fecha+', '+h+')';
+  fetch(s+'/',{method:'POST',body:JSON.stringify({topic:t,title:b,message:msg,tags:['rsvp-'+r]})}).then(function(res){if(!res.ok)throw new Error('http');done(r)},function(){
+    y.disabled=x.disabled=false;var e=document.getElementById('er');if(!e){e=el('p','','err');e.id='er';m.appendChild(e)}e.textContent='No se pudo enviar. Revisa tu internet e inténtalo de nuevo.'})}
+function done(r){clear();
+  m.appendChild(el('h1',r==='si'?'¡Gracias'+(n?', '+n:'')+'!':'Gracias por avisar'));
+  m.appendChild(el('p',r==='si'?'Tu asistencia quedó confirmada. Te esperamos el '+fecha+' a las '+h+'.':'Avisamos que no podrás asistir.'));
+  if(r==='no'&&w){var a=el('a','Escribir para reprogramar','b wa');a.href='https://wa.me/'+w+'?text='+encodeURIComponent('Hola, no podré asistir a mi cita del '+fecha+' a las '+h+'. ¿Podemos reprogramarla? Soy '+n+'.');a.target='_blank';a.rel='noopener';m.appendChild(a)}
+  var c=el('button','Cambiar mi respuesta','lnk');c.onclick=ask;m.appendChild(c)}
+ask()})();
+</script>
+</body>
+</html>
