@@ -244,6 +244,10 @@ header img{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 4px 10px rgba(0,0,0,.25)}
     <div class="hint" id="nt-msg" role="status"></div>
     <div class="hint" id="nt-list"></div>
     <label class="chk"><input type="checkbox" id="nt-fin"> Preguntarme al terminar si la cita se cumplió</label>
+    <h3>Actualizaciones</h3>
+    <div class="hint">La app busca versiones nuevas sola y se actualiza al abrirla. <span id="up-v"></span></div>
+    <button class="btn" id="up-btn" style="margin-top:6px">Buscar actualizaciones</button>
+    <div class="hint" id="up-msg" role="status"></div>
     <h3>Copia de seguridad</h3>
     <div class="hint">Guarda tus citas y ajustes en un archivo. Úsalo para pasarlos a otro celular o por si borras la app.</div>
     <div class="bk"><button class="btn" id="b-exp">Descargar copia</button><label class="btn" for="b-imp" style="margin:0">Restaurar copia</label></div>
@@ -610,6 +614,23 @@ var RPK='agenda_rsvp_v1';
 function genTok(){var a=new Uint8Array(8);try{crypto.getRandomValues(a)}catch(e){for(var k=0;k<8;k++)a[k]=Math.floor(Math.random()*256)}return 'r'+Array.prototype.map.call(a,function(b){return ('0'+b.toString(36)).slice(-2)}).join('')}
 function confTag(i){if(i.status!=='pendiente')return '';if(i.conf==='si')return '<div class="cf si">✅ Confirmó su asistencia</div>';if(i.conf==='no')return '<div class="cf no">❌ Avisó que no puede venir</div>';
   return i.date>=iso(new Date())?'<div class="cf w">⏳ Sin confirmar</div>':''}
+var APPV=16,upBusy=false,upNew=0;
+function upMsg(t){var el=$('up-msg');if(el)el.textContent=t}
+function chkUpdate(manual){
+  if(upBusy)return;upBusy=true;
+  try{if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()})}catch(e){}
+  fetch(appUrl()+'?v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){upBusy=false;
+    var m=/var APPV=(\d+)/.exec(t);
+    if(m&&+m[1]>APPV){upNew=+m[1];upMsg('Hay una versión nueva (v'+upNew+'). Actualizando…');tryApply()}
+    else if(manual)upMsg('Ya tienes la última versión (v'+APPV+').')
+  }).catch(function(){upBusy=false;if(manual)upMsg('No se pudo buscar actualizaciones. Revisa tu internet.')})}
+function tryApply(){
+  if(!upNew)return;
+  if(document.querySelector('.sheet.open')){rtoast('Hay una versión nueva. Se aplicará al cerrar este formulario.');return}
+  try{var t=+sessionStorage.getItem('agenda_reload')||0;if(Date.now()-t<60000)return;sessionStorage.setItem('agenda_reload',String(Date.now()))}catch(e){}
+  rtoast('Actualizando la app a la versión nueva…');setTimeout(function(){location.reload()},1200)}
+if($('up-v'))$('up-v').textContent='Versión instalada: v'+APPV+'.';
+if($('up-btn'))$('up-btn').onclick=function(){upMsg('Buscando…');chkUpdate(true)};
 function hashActs(){var m=/^#done=(.+)$/.exec(location.hash||'');if(!m)return;var id=decodeURIComponent(m[1]),it=items.filter(function(x){return String(x.id)===id})[0];
   try{history.replaceState(null,'',location.href.split('#')[0])}catch(e){}
   if(!it){rtoast('No encontré esa cita en este dispositivo.');return}
@@ -689,8 +710,8 @@ items=rd(KEY,[]);recs=rd(RK,[]);cfg=Object.assign({},DEF,rd(CK,{}));
 var chg=false;items.forEach(function(i){if(!i.tok){i.tok=genTok();chg=true}});if(chg)wr(KEY,items);
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){applyLook()})}catch(e){}
 applyLook();render();checkRec();
-hashActs();window.addEventListener('hashchange',hashActs);ntSoon(2500);setInterval(ntSync,1800000);setTimeout(rsvpPoll,3500);setInterval(rsvpPoll,300000);document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(rsvpPoll,800)});document.addEventListener('visibilitychange',function(){if(!document.hidden)ntSoon(1500)});
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+hashActs();window.addEventListener('hashchange',hashActs);setTimeout(chkUpdate,4000);setInterval(chkUpdate,3600000);document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(chkUpdate,1200)});setInterval(tryApply,15000);ntSoon(2500);setInterval(ntSync,1800000);setTimeout(rsvpPoll,3500);setInterval(rsvpPoll,300000);document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(rsvpPoll,800)});document.addEventListener('visibilitychange',function(){if(!document.hidden)ntSoon(1500)});
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){})})}
 })();
 </script>
 </body>
